@@ -1,0 +1,155 @@
+import "../base/decision-skill.pkl" as decision
+import "common.pkl" as common
+import "workflow-composite.pkl" as workflowResults
+
+local antigravityArgumentsReference = "invocation input"
+
+local invocationExamplesBySkillSlug = new Mapping {
+  ["sce-change-to-plan"] = "$sce-change-to-plan \"add dark mode to settings\""
+  ["sce-next-task"] = "$sce-next-task my-plan T03 approved"
+  ["sce-validate"] = "$sce-validate my-plan"
+  ["sce-commit"] = "$sce-commit oneshot"
+  ["sce-handover"] = "$sce-handover context/handovers/2026-08-24-session.md"
+  ["sce-brownfield"] = "$sce-brownfield rebuild docs/"
+  ["sce-audit-context"] = "$sce-audit-context"
+}
+
+local invocationExampleForSkillSlug = (skillSlug: String) ->
+  if (invocationExamplesBySkillSlug.containsKey(skillSlug)) invocationExamplesBySkillSlug[skillSlug] else ""
+
+skillDocuments {
+  for (path, document in workflowResults.skillDocuments.apply("", antigravityArgumentsReference, invocationExampleForSkillSlug)) {
+    [path] = document
+  }
+  for (path, document in decision.skillDocuments.apply("")) {
+    [path] = document
+  }
+}
+
+local missingSceInstallMessage = "sce CLI not found. Install it from https://sce.crocoder.dev/docs/getting-started#install-cli"
+
+local antigravitySceHookScriptPath = ".agents/hooks/run-sce-or-show-install-guidance.sh"
+
+local antigravitySceHookCommand = "root=\\\"$(git rev-parse --show-toplevel 2>/dev/null)\\\" || exit 0; exec bash \\\"$root/\(antigravitySceHookScriptPath)\\\" sce hooks antigravity"
+
+local antigravityMutationScopeHookCommand = "root=\\\"$(git rev-parse --show-toplevel 2>/dev/null)\\\" || exit 0; exec bash \\\"$root/\(antigravitySceHookScriptPath)\\\" sce hooks antigravity-mutation-scope"
+
+local antigravityPreToolUseFailClosedDenyJson = "{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"SCE could not establish mutation attribution for this tool execution.\\\"}"
+
+local antigravityMutationScopePreToolUseCommand = "sce_deny(){ printf '%s' '\(antigravityPreToolUseFailClosedDenyJson)'; exit 0; }; root=\\\"$(git rev-parse --show-toplevel 2>/dev/null)\\\" || sce_deny; test -r \\\"$root/\(antigravitySceHookScriptPath)\\\" || sce_deny; SCE_ANTIGRAVITY_PRE_TOOL_USE_FAIL_CLOSED=1 exec bash \\\"$root/\(antigravitySceHookScriptPath)\\\" sce hooks antigravity-mutation-scope"
+
+local antigravityMutationScopeToolMatcher = "^(run_command|edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file)$"
+
+local antigravityEditToolMatcher = "^(edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file)$"
+
+local antigravityLifecycleHookTimeoutSeconds = 5
+
+local antigravityToolHookTimeoutSeconds = 10
+
+hooksJson = new common.RenderedTextFile {
+  slug = "hooks"
+  rendered = """
+{
+  "sce": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "\(antigravitySceHookCommand)",
+        "timeout": \(antigravityLifecycleHookTimeoutSeconds)
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "\(antigravityMutationScopeToolMatcher)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\(antigravitySceHookCommand)",
+            "timeout": \(antigravityToolHookTimeoutSeconds)
+          }
+        ]
+      },
+      {
+        "matcher": "\(antigravityMutationScopeToolMatcher)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\(antigravityMutationScopePreToolUseCommand)",
+            "timeout": \(antigravityToolHookTimeoutSeconds)
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "\(antigravityEditToolMatcher)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\(antigravitySceHookCommand)",
+            "timeout": \(antigravityToolHookTimeoutSeconds)
+          }
+        ]
+      },
+      {
+        "matcher": "\(antigravityMutationScopeToolMatcher)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\(antigravityMutationScopeHookCommand)",
+            "timeout": \(antigravityToolHookTimeoutSeconds)
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "\(antigravitySceHookCommand)",
+        "timeout": \(antigravityLifecycleHookTimeoutSeconds)
+      },
+      {
+        "type": "command",
+        "command": "\(antigravityMutationScopeHookCommand)",
+        "timeout": \(antigravityLifecycleHookTimeoutSeconds)
+      }
+    ]
+  }
+}
+"""
+}
+
+sceHookScript = new common.RenderedTextFile {
+  slug = "sce-hook"
+  rendered = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+sce_pre_tool_use_deny() {
+  printf '%s' '{"decision":"deny","reason":"SCE could not establish mutation attribution for this tool execution."}'
+}
+
+if [ "${SCE_ANTIGRAVITY_PRE_TOOL_USE_FAIL_CLOSED:-0}" = "1" ]; then
+  if ! command -v sce >/dev/null 2>&1; then
+    echo "\(missingSceInstallMessage)" >&2
+    sce_pre_tool_use_deny
+    exit 0
+  fi
+  if ! adapter_output="$("$@")"; then
+    echo "SCE mutation-scope adapter failed; denying the tracked tool to preserve fail-closed PreToolUse." >&2
+    sce_pre_tool_use_deny
+    exit 0
+  fi
+  printf '%s' "$adapter_output"
+  exit 0
+fi
+
+if ! command -v sce >/dev/null 2>&1; then
+  echo "\(missingSceInstallMessage)" >&2
+  printf '%s' '{}'
+  exit 0
+fi
+
+exec "$@"
+"""
+}

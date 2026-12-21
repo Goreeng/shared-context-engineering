@@ -106,6 +106,7 @@ pub(super) enum IntegrationTarget {
     ClaudeCode,
     Pi,
     Codex,
+    Antigravity,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -160,6 +161,15 @@ impl IntegrationGroupKey {
             (IntegrationTarget::Codex, IntegrationArea::Commands) => "Codex commands",
             (IntegrationTarget::Codex, IntegrationArea::Prompts) => "Codex prompts",
             (IntegrationTarget::Codex, IntegrationArea::Extensions) => "Codex extensions",
+            (IntegrationTarget::Antigravity, IntegrationArea::Skills) => "Antigravity skills",
+            (IntegrationTarget::Antigravity, IntegrationArea::Hooks) => "Antigravity hooks",
+            (IntegrationTarget::Antigravity, IntegrationArea::Plugins) => "Antigravity plugins",
+            (IntegrationTarget::Antigravity, IntegrationArea::Agents) => "Antigravity agents",
+            (IntegrationTarget::Antigravity, IntegrationArea::Commands) => "Antigravity commands",
+            (IntegrationTarget::Antigravity, IntegrationArea::Prompts) => "Antigravity prompts",
+            (IntegrationTarget::Antigravity, IntegrationArea::Extensions) => {
+                "Antigravity extensions"
+            }
         }
     }
 }
@@ -443,6 +453,7 @@ pub(super) fn mutation_scope_target_id(target: IntegrationTarget) -> &'static st
         IntegrationTarget::OpenCode => "opencode",
         IntegrationTarget::Pi => "pi",
         IntegrationTarget::Codex => "codex",
+        IntegrationTarget::Antigravity => "antigravity",
     }
 }
 
@@ -470,6 +481,10 @@ pub(super) fn problem_kind(kind: ProblemKind) -> &'static str {
         ProblemKind::PiIntegrationContentMismatch => "pi_integration_content_mismatch",
         ProblemKind::CodexIntegrationFilesMissing => "codex_integration_files_missing",
         ProblemKind::CodexIntegrationContentMismatch => "codex_integration_content_mismatch",
+        ProblemKind::AntigravityIntegrationFilesMissing => "antigravity_integration_files_missing",
+        ProblemKind::AntigravityIntegrationContentMismatch => {
+            "antigravity_integration_content_mismatch"
+        }
         ProblemKind::OpenCodePluginRegistryInvalid => "opencode_plugin_registry_invalid",
         ProblemKind::OpenCodeAssetMissingOrInvalid => "opencode_asset_missing_or_invalid",
         ProblemKind::HookReadFailed => "hook_read_failed",
@@ -477,6 +492,10 @@ pub(super) fn problem_kind(kind: ProblemKind) -> &'static str {
         ProblemKind::ClaudeAssetReadFailed => "claude_asset_read_failed",
         ProblemKind::PiAssetReadFailed => "pi_asset_read_failed",
         ProblemKind::CodexAssetReadFailed => "codex_asset_read_failed",
+        ProblemKind::AntigravityAssetReadFailed => "antigravity_asset_read_failed",
+        ProblemKind::AntigravityHookRegistrationMalformed => {
+            "antigravity_hook_registration_malformed"
+        }
         ProblemKind::CodexHookRegistrationMalformed => "codex_hook_registration_malformed",
         ProblemKind::CodexHookRegistrationNotTrusted => "codex_hook_registration_not_trusted",
         ProblemKind::CodexHookRegistrationPolicyBlocked => "codex_hook_registration_policy_blocked",

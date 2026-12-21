@@ -298,6 +298,7 @@ fn convert_clap_command(command: cli_schema::Commands) -> Result<RuntimeCommand,
             claude,
             pi,
             codex,
+            antigravity,
             all,
             non_interactive,
             hooks,
@@ -311,6 +312,7 @@ fn convert_clap_command(command: cli_schema::Commands) -> Result<RuntimeCommand,
                 (claude, services::setup::SetupTarget::Claude),
                 (pi, services::setup::SetupTarget::Pi),
                 (codex, services::setup::SetupTarget::Codex),
+                (antigravity, services::setup::SetupTarget::Antigravity),
                 (all, services::setup::SetupTarget::All),
             ]
             .into_iter()
@@ -525,6 +527,9 @@ fn convert_hooks_subcommand_request(
             Ok(services::hooks::HookSubcommand::ConversationTrace)
         }
         cli_schema::HooksSubcommand::Codex => Ok(services::hooks::HookSubcommand::Codex),
+        cli_schema::HooksSubcommand::Antigravity => {
+            Ok(services::hooks::HookSubcommand::Antigravity)
+        }
         cli_schema::HooksSubcommand::ClaudeObservation => {
             Ok(services::hooks::HookSubcommand::ClaudeObservation)
         }
@@ -536,6 +541,9 @@ fn convert_hooks_subcommand_request(
         }
         cli_schema::HooksSubcommand::CodexMutationScope => {
             Ok(services::hooks::HookSubcommand::CodexMutationScope)
+        }
+        cli_schema::HooksSubcommand::AntigravityMutationScope => {
+            Ok(services::hooks::HookSubcommand::AntigravityMutationScope)
         }
         cli_schema::HooksSubcommand::OpenCodeMutationScope => {
             Ok(services::hooks::HookSubcommand::OpenCodeMutationScope)
@@ -702,6 +710,49 @@ mod tests {
         assert!(
             !help.contains("codex-mutation-scope"),
             "AC1: codex-mutation-scope must not be listed in `sce hooks --help`, got: {help}"
+        );
+    }
+
+    #[test]
+    fn antigravity_setup_and_hook_flags_parse_with_agy_alias() {
+        for flag in ["--antigravity", "--agy"] {
+            let command = parse(&["sce", "setup", flag, "--non-interactive"]);
+            let RuntimeCommand::Setup(setup) = command else {
+                panic!("expected setup command for {flag}");
+            };
+            assert_eq!(
+                setup.request.config_mode,
+                Some(services::setup::SetupMode::NonInteractive(
+                    services::setup::SetupTarget::Antigravity
+                ))
+            );
+        }
+
+        for subcmd in ["antigravity", "agy"] {
+            let command = parse(&["sce", "hooks", subcmd]);
+            let RuntimeCommand::Hooks(hooks) = command else {
+                panic!("expected hooks command for {subcmd}");
+            };
+            assert_eq!(
+                hooks.subcommand,
+                services::hooks::HookSubcommand::Antigravity
+            );
+        }
+
+        let command = parse(&["sce", "hooks", "antigravity-mutation-scope"]);
+        let RuntimeCommand::Hooks(hooks) = command else {
+            panic!("expected hooks command for antigravity-mutation-scope");
+        };
+        assert_eq!(
+            hooks.subcommand,
+            services::hooks::HookSubcommand::AntigravityMutationScope
+        );
+
+        let help =
+            cli_schema::render_help_for_path(&["hooks"]).expect("hooks help should be renderable");
+        assert!(
+            !help.contains("antigravity-mutation-scope"),
+            "antigravity-mutation-scope must not be listed in `sce hooks --help`, got: {help}"
         );
     }
 

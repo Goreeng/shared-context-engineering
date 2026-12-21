@@ -38,7 +38,7 @@ pub fn attribution_for(state: &ProtocolState, worktree: &WorktreeId) -> Attribut
 
 pub fn requires_boundary_confirmation(actor_kind: ActorKind) -> bool {
     match actor_kind {
-        ActorKind::Codex | ActorKind::OpenCode | ActorKind::Pi => true,
+        ActorKind::Codex | ActorKind::Antigravity | ActorKind::OpenCode | ActorKind::Pi => true,
         ActorKind::ClaudeCode => false,
     }
 }

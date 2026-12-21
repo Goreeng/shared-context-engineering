@@ -93,6 +93,7 @@ fn concrete_target_destination_root(
         ConcreteSetupTarget::Claude => install_targets.claude_target_dir(),
         ConcreteSetupTarget::Pi => install_targets.pi_target_dir(),
         ConcreteSetupTarget::Codex => install_targets.codex_target_dir(),
+        ConcreteSetupTarget::Antigravity => install_targets.antigravity_target_dir(),
     }
 }
 
@@ -639,6 +640,51 @@ fn is_codex_hooks_merge_target(target: ConcreteSetupTarget, relative_path: &str)
     target == ConcreteSetupTarget::Codex && relative_path == ".codex/hooks.json"
 }
 
+fn is_antigravity_hooks_merge_target(target: ConcreteSetupTarget, relative_path: &str) -> bool {
+    target == ConcreteSetupTarget::Antigravity
+        && relative_path == default_paths::antigravity_asset::HOOKS_FILE
+}
+
+fn read_existing_merge_bytes(destination: &Path) -> Result<Option<Vec<u8>>> {
+    if destination.is_file() {
+        Ok(Some(fs::read(destination).with_context(|| {
+            format!(
+                "Failed to read existing setup asset '{}' for merge",
+                destination.display()
+            )
+        })?))
+    } else {
+        Ok(None)
+    }
+}
+
+fn resolve_asset_install_bytes(
+    target: ConcreteSetupTarget,
+    destination: &Path,
+    asset: &'static EmbeddedAsset,
+) -> Result<Vec<u8>> {
+    let display = destination.display().to_string();
+    if is_claude_settings_merge_target(target, asset.relative_path) {
+        let existing = read_existing_merge_bytes(destination)?;
+        config_merge::merge_or_create_claude_settings(existing.as_deref(), asset.bytes, &display)
+    } else if is_opencode_config_merge_target(target, asset.relative_path) {
+        let existing = read_existing_merge_bytes(destination)?;
+        config_merge::merge_or_create_opencode_config(existing.as_deref(), asset.bytes, &display)
+    } else if is_codex_hooks_merge_target(target, asset.relative_path) {
+        let existing = read_existing_merge_bytes(destination)?;
+        codex_hook_config::merge_or_create(existing.as_deref(), asset.bytes, &display)
+    } else if is_antigravity_hooks_merge_target(target, asset.relative_path) {
+        let existing = read_existing_merge_bytes(destination)?;
+        crate::services::antigravity_hook_config::merge_or_create(
+            existing.as_deref(),
+            asset.bytes,
+            &display,
+        )
+    } else {
+        Ok(asset.bytes.to_vec())
+    }
+}
+
 fn install_single_asset_with_rename<F>(
     target: ConcreteSetupTarget,
     destination_root: &Path,
@@ -668,57 +714,7 @@ where
         );
     }
 
-    let install_bytes: Vec<u8> = if is_claude_settings_merge_target(target, asset.relative_path) {
-        let existing_bytes = if destination.is_file() {
-            Some(fs::read(&destination).with_context(|| {
-                format!(
-                    "Failed to read existing setup asset '{}' for merge",
-                    destination.display()
-                )
-            })?)
-        } else {
-            None
-        };
-        config_merge::merge_or_create_claude_settings(
-            existing_bytes.as_deref(),
-            asset.bytes,
-            &destination.display().to_string(),
-        )?
-    } else if is_opencode_config_merge_target(target, asset.relative_path) {
-        let existing_bytes = if destination.is_file() {
-            Some(fs::read(&destination).with_context(|| {
-                format!(
-                    "Failed to read existing setup asset '{}' for merge",
-                    destination.display()
-                )
-            })?)
-        } else {
-            None
-        };
-        config_merge::merge_or_create_opencode_config(
-            existing_bytes.as_deref(),
-            asset.bytes,
-            &destination.display().to_string(),
-        )?
-    } else if is_codex_hooks_merge_target(target, asset.relative_path) {
-        let existing_bytes = if destination.is_file() {
-            Some(fs::read(&destination).with_context(|| {
-                format!(
-                    "Failed to read existing setup asset '{}' for merge",
-                    destination.display()
-                )
-            })?)
-        } else {
-            None
-        };
-        codex_hook_config::merge_or_create(
-            existing_bytes.as_deref(),
-            asset.bytes,
-            &destination.display().to_string(),
-        )?
-    } else {
-        asset.bytes.to_vec()
-    };
+    let install_bytes = resolve_asset_install_bytes(target, &destination, asset)?;
 
     let staging_path = create_asset_staging_path(parent, asset.relative_path)?;
     if let Err(error) = fs::write(&staging_path, &install_bytes).with_context(|| {

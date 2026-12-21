@@ -25,6 +25,7 @@ const MODEL_ID_FIELD: &str = "model_id";
 
 const ACTOR_KIND_CLAUDE_CODE: &str = "claude_code";
 const ACTOR_KIND_CODEX: &str = "codex";
+const ACTOR_KIND_ANTIGRAVITY: &str = "antigravity";
 const ACTOR_KIND_OPENCODE: &str = "opencode";
 const ACTOR_KIND_PI: &str = "pi";
 
@@ -179,10 +180,11 @@ fn parse_actor_kind(wire: &str) -> Result<ActorKind> {
     match wire {
         ACTOR_KIND_CLAUDE_CODE => Ok(ActorKind::ClaudeCode),
         ACTOR_KIND_CODEX => Ok(ActorKind::Codex),
+        ACTOR_KIND_ANTIGRAVITY => Ok(ActorKind::Antigravity),
         ACTOR_KIND_OPENCODE => Ok(ActorKind::OpenCode),
         ACTOR_KIND_PI => Ok(ActorKind::Pi),
         other => bail!(validation_error(&format!(
-            "field 'actor_kind' must be one of 'claude_code', 'codex', 'opencode' or 'pi', got '{other}'"
+            "field 'actor_kind' must be one of 'claude_code', 'codex', 'antigravity', 'opencode' or 'pi', got '{other}'"
         ))),
     }
 }

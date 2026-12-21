@@ -53,6 +53,11 @@ const TARGETS: &[TargetSpec] = &[
         allow_dead_code: true,
     },
     TargetSpec {
+        const_name: "ANTIGRAVITY_EMBEDDED_ASSETS",
+        generated_root: "config/antigravity",
+        allow_dead_code: false,
+    },
+    TargetSpec {
         const_name: "HOOK_EMBEDDED_ASSETS",
         generated_root: "static/hooks",
         allow_dead_code: false,
@@ -302,7 +307,10 @@ fn validate_fallback_inventory(fallback_root: &Path) -> io::Result<()> {
 }
 
 fn validate_staged_artifacts(out_dir: &Path) -> io::Result<()> {
-    for target in TARGETS.iter().take(4) {
+    for target in TARGETS
+        .iter()
+        .filter(|target| !target.generated_root.starts_with("static/"))
+    {
         let expected_root = out_dir.join(PKL_OUTPUT_DIR).join(target.generated_root);
         if !expected_root.is_dir() {
             return Err(invalid_data(&format!(

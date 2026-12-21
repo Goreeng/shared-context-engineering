@@ -3,6 +3,7 @@ pub mod agent_trace_db;
 pub mod agent_trace_export;
 pub mod agent_trace_storage;
 pub mod agent_trace_sync;
+pub(crate) mod antigravity_hook_config;
 pub mod app_support;
 pub mod auth;
 pub mod auth_command;

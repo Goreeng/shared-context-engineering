@@ -762,6 +762,7 @@ fn integration_targets_for_text(report: &HookDoctorReport) -> Vec<IntegrationTar
         IntegrationTarget::OpenCode,
         IntegrationTarget::Pi,
         IntegrationTarget::Codex,
+        IntegrationTarget::Antigravity,
     ]
     .into_iter()
     .filter(|target| {
@@ -793,6 +794,7 @@ pub(super) fn integration_target_label(target: IntegrationTarget) -> &'static st
         IntegrationTarget::OpenCode => "OpenCode",
         IntegrationTarget::Pi => "Pi",
         IntegrationTarget::Codex => "Codex",
+        IntegrationTarget::Antigravity => "Antigravity",
     }
 }
 
@@ -837,7 +839,7 @@ fn integration_area_order(target: IntegrationTarget, area: IntegrationArea) -> u
             IntegrationArea::Commands => 5,
             IntegrationArea::Hooks => 6,
         },
-        IntegrationTarget::Codex => match area {
+        IntegrationTarget::Codex | IntegrationTarget::Antigravity => match area {
             IntegrationArea::Skills => 0,
             IntegrationArea::Hooks => 1,
             IntegrationArea::Plugins => 2,

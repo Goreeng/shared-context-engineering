@@ -175,19 +175,22 @@ pub enum Commands {
 
     #[command(about = SETUP_CLAP_ABOUT, hide = !SETUP_SHOW_IN_TOP_LEVEL_HELP)]
     Setup {
-        #[arg(long, conflicts_with_all = ["claude", "pi", "codex", "all"])]
+        #[arg(long, conflicts_with_all = ["claude", "pi", "codex", "antigravity", "all"])]
         opencode: bool,
 
-        #[arg(long, conflicts_with_all = ["opencode", "pi", "codex", "all"])]
+        #[arg(long, conflicts_with_all = ["opencode", "pi", "codex", "antigravity", "all"])]
         claude: bool,
 
-        #[arg(long, conflicts_with_all = ["opencode", "claude", "codex", "all"])]
+        #[arg(long, conflicts_with_all = ["opencode", "claude", "codex", "antigravity", "all"])]
         pi: bool,
 
-        #[arg(long, conflicts_with_all = ["opencode", "claude", "pi", "all"])]
+        #[arg(long, conflicts_with_all = ["opencode", "claude", "pi", "antigravity", "all"])]
         codex: bool,
 
-        #[arg(long, conflicts_with_all = ["opencode", "claude", "pi", "codex"])]
+        #[arg(long, alias = "agy", conflicts_with_all = ["opencode", "claude", "pi", "codex", "all"])]
+        antigravity: bool,
+
+        #[arg(long, conflicts_with_all = ["opencode", "claude", "pi", "codex", "antigravity"])]
         all: bool,
 
         #[arg(long)]
@@ -348,6 +351,12 @@ pub enum HooksSubcommand {
     Codex,
 
     #[command(
+        about = "Run Antigravity hook (reads JSON payload from STDIN)",
+        alias = "agy"
+    )]
+    Antigravity,
+
+    #[command(
         about = "Run Claude lifecycle observation hook (reads JSON payload from STDIN)",
         alias = "claude-model-state"
     )]
@@ -367,6 +376,13 @@ pub enum HooksSubcommand {
         hide = true
     )]
     CodexMutationScope,
+
+    #[command(
+        name = "antigravity-mutation-scope",
+        about = "Run the Antigravity mutation-scope adapter (reads JSON payload from STDIN)",
+        hide = true
+    )]
+    AntigravityMutationScope,
 
     #[command(
         name = "opencode-mutation-scope",

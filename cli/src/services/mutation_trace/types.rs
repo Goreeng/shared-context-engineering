@@ -23,6 +23,7 @@ pub struct EventKey {
 pub enum ActorKind {
     ClaudeCode,
     Codex,
+    Antigravity,
     OpenCode,
     Pi,
 }

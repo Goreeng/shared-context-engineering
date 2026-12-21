@@ -4,6 +4,7 @@ import "opencode-content.pkl" as opencode
 import "claude-content.pkl" as claude
 import "pi-content.pkl" as pi
 import "codex-content.pkl" as codex
+import "antigravity-content.pkl" as antigravity
 import "codex-metadata.pkl" as codexMetadata
 import "../base/sce-config-schema-url.pkl" as schemaUrl
 
@@ -48,6 +49,12 @@ hidden expectedArtifactPaths = new Mapping {
   }
   ["config/.codex/hooks.json"] = true
   ["config/.codex/hooks/run-sce-or-show-install-guidance.sh"] = true
+
+  for (path, _ in antigravity.skillDocuments) {
+    ["config/antigravity/.agents/skills/\(path)"] = true
+  }
+  ["config/antigravity/.agents/hooks.json"] = true
+  ["config/antigravity/.agents/hooks/run-sce-or-show-install-guidance.sh"] = true
 
   ["config/schema/sce-config.schema.json"] = true
   ["config/optional-workflows.json"] = true
@@ -527,7 +534,7 @@ local forbiddenWorkflowReferenceTokens = new Listing {
   "references/validation-result.md"
 }
 
-local expectedArtifactPathCount = 181
+local expectedArtifactPathCount = 217
 
 local assertExactArtifactPaths = (actual: Mapping) ->
   if (

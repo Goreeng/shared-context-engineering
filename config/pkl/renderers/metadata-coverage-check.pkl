@@ -3,6 +3,7 @@ import "opencode-content.pkl" as opencode
 import "claude-content.pkl" as claude
 import "pi-content.pkl" as pi
 import "codex-content.pkl" as codex
+import "antigravity-content.pkl" as antigravity
 
 local expectedCommandSlugs = new Mapping {
   for (slug, _ in catalog.workflows) {
@@ -121,6 +122,11 @@ local codexSkillDocuments = new Mapping {
     [path] = document
   }
 }
+local antigravitySkillDocuments = new Mapping {
+  for (path, document in antigravity.skillDocuments) {
+    [path] = document
+  }
+}
 
 local assertExactKeys = (actual: Mapping, expected: Mapping, label: String) ->
   if (
@@ -158,6 +164,7 @@ inventoryChecks {
     ["pi-command-route-\(slug)"] = assertCommandRoute.apply("Pi", slug, document.text)
   }
   ["codex-skill-documents"] = assertExactKeys.apply(codexSkillDocuments, expectedCodexSkillDocumentPaths, "Codex skill document")
+  ["antigravity-skill-documents"] = assertExactKeys.apply(antigravitySkillDocuments, expectedSkillDocumentPaths, "Antigravity skill document")
 }
 
 opencodeAgentCoverage {
@@ -197,6 +204,11 @@ piSkillDocumentCoverage {
 }
 codexSkillDocumentCoverage {
   for (path, document in codexSkillDocuments) {
+    [path] = document.text
+  }
+}
+antigravitySkillDocumentCoverage {
+  for (path, document in antigravitySkillDocuments) {
     [path] = document.text
   }
 }

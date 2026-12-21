@@ -14,6 +14,8 @@ mod mutation_scope_lock;
 
 mod runtime;
 
+pub mod antigravity;
+pub mod antigravity_mutation_scope;
 pub mod claude_bridge_session;
 pub mod claude_mutation_scope;
 pub mod claude_observation;
@@ -49,10 +51,12 @@ pub enum HookSubcommand {
     DiffTrace,
     ConversationTrace,
     Codex,
+    Antigravity,
     ClaudeObservation,
     MutationScope,
     ClaudeMutationScope,
     CodexMutationScope,
+    AntigravityMutationScope,
     OpenCodeMutationScope,
     PiMutationScope,
     ExternalMutationGuard,
@@ -109,6 +113,9 @@ async fn run_hooks_subcommand_in_repo<L: crate::services::observability::traits:
             Ok(run_conversation_trace_subcommand(repository_root, logger).await)
         }
         HookSubcommand::Codex => Ok(codex::run_codex_subcommand(repository_root, logger).await),
+        HookSubcommand::Antigravity => {
+            Ok(antigravity::run_antigravity_subcommand(repository_root, logger).await)
+        }
         HookSubcommand::ClaudeObservation => Ok(
             claude_observation::run_claude_observation_subcommand(repository_root, logger).await,
         ),
@@ -120,6 +127,9 @@ async fn run_hooks_subcommand_in_repo<L: crate::services::observability::traits:
         }
         HookSubcommand::CodexMutationScope => {
             codex_mutation_scope::run_codex_mutation_scope_subcommand(logger).await
+        }
+        HookSubcommand::AntigravityMutationScope => {
+            antigravity_mutation_scope::run_antigravity_mutation_scope_subcommand(logger).await
         }
         HookSubcommand::OpenCodeMutationScope => {
             opencode_mutation_scope::run_opencode_mutation_scope_subcommand(logger).await
