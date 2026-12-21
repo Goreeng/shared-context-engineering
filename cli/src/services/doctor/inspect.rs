@@ -5,21 +5,22 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::services::agent_trace_db::lifecycle::diagnose_agent_trace_db_health;
+use crate::services::antigravity_hook_config;
 use crate::services::codex_hook_config;
 use crate::services::codex_hook_policy::CodexHookPolicyReadiness;
 use crate::services::codex_hook_trust;
 use crate::services::config::schema::parse_file_config;
 use crate::services::config::{self, ConfigPathSource, IntegrationTargetId};
 use crate::services::default_paths::{
-    agent_trace_db_path_for_repository, claude_asset, codex_asset, opencode_asset, pi_asset,
-    repo_dir, InstallTargetPaths, RepoPaths,
+    agent_trace_db_path_for_repository, antigravity_asset, claude_asset, codex_asset,
+    opencode_asset, pi_asset, repo_dir, InstallTargetPaths, RepoPaths,
 };
 use crate::services::hooks::mutation_scope_health::{
     MutationScopeAdapterHealth, MutationScopeHealthStatus, Repairability,
 };
 use crate::services::hooks::{
-    claude_mutation_scope, codex_mutation_scope, mutation_scope, opencode_mutation_scope,
-    pi_mutation_scope,
+    antigravity_mutation_scope, claude_mutation_scope, codex_mutation_scope, mutation_scope,
+    opencode_mutation_scope, pi_mutation_scope,
 };
 use crate::services::lifecycle::HealthProblem;
 use crate::services::mutation_trace::runtime::resolve_git_dir;
@@ -253,6 +254,10 @@ async fn inspect_mutation_scope_health(
                 IntegrationTarget::Pi,
                 pi_mutation_scope::health::classify_health(&git_dir).await,
             ),
+            IntegrationTargetId::Antigravity => (
+                IntegrationTarget::Antigravity,
+                antigravity_mutation_scope::health::classify_health(&git_dir).await,
+            ),
         };
         let remediation =
             push_mutation_scope_health_problem(target, &health, &git_dir, problems).await;
@@ -333,7 +338,7 @@ async fn repair_blocked_mutation_scope_target(
                 opencode_mutation_scope::repair_blocked(git_dir, repository_root, None, seam).await;
             Some(target)
         }
-        IntegrationTarget::Pi | IntegrationTarget::Codex => None,
+        IntegrationTarget::Pi | IntegrationTarget::Codex | IntegrationTarget::Antigravity => None,
     }
 }
 
@@ -355,7 +360,9 @@ async fn mutation_scope_repairability(target: IntegrationTarget, git_dir: &Path)
     match target {
         IntegrationTarget::ClaudeCode => claude_repairability(git_dir).await,
         IntegrationTarget::OpenCode => opencode_repairability(git_dir).await,
-        IntegrationTarget::Pi | IntegrationTarget::Codex => Repairability::ManualOnly,
+        IntegrationTarget::Pi | IntegrationTarget::Codex | IntegrationTarget::Antigravity => {
+            Repairability::ManualOnly
+        }
     }
 }
 
@@ -413,6 +420,7 @@ fn mutation_scope_state_path(target: IntegrationTarget, git_dir: &Path) -> PathB
         IntegrationTarget::Codex => codex_mutation_scope::state::state_path(git_dir),
         IntegrationTarget::OpenCode => opencode_mutation_scope::state::state_path(git_dir),
         IntegrationTarget::Pi => pi_mutation_scope::state::state_path(git_dir),
+        IntegrationTarget::Antigravity => antigravity_mutation_scope::state::state_path(git_dir),
     }
 }
 
@@ -774,7 +782,28 @@ fn resolve_doctor_integration_targets(repository_root: &Path) -> Vec<Integration
     if repo_paths.codex_dir().exists() {
         detected.push(IntegrationTargetId::Codex);
     }
+    if has_antigravity_sce_ownership(&repo_paths) {
+        detected.push(IntegrationTargetId::Antigravity);
+    }
     detected
+}
+
+fn has_antigravity_sce_ownership(repo_paths: &RepoPaths) -> bool {
+    if repo_paths
+        .antigravity_hooks_file()
+        .parent()
+        .is_some_and(|agents_dir| {
+            agents_dir
+                .join("hooks/run-sce-or-show-install-guidance.sh")
+                .is_file()
+        })
+    {
+        return true;
+    }
+
+    fs::read(repo_paths.antigravity_hooks_file())
+        .ok()
+        .is_some_and(|bytes| antigravity_hook_config::has_sce_hook_entry(&bytes))
 }
 
 fn inspect_repository_integrations(
@@ -849,6 +878,14 @@ fn inspect_repository_integrations(
                 inspect_codex_integration_health(&codex_groups, problems);
                 integration_groups.extend(codex_groups);
             }
+            IntegrationTargetId::Antigravity => {
+                let antigravity_groups = collect_antigravity_integration_groups(
+                    resolved_root,
+                    &selected_optional_workflows,
+                );
+                inspect_antigravity_integration_health(&antigravity_groups, problems);
+                integration_groups.extend(antigravity_groups);
+            }
         }
     }
 
@@ -901,6 +938,106 @@ pub(super) fn repair_merge_target_configs(
         {
             results.push(result);
         }
+    }
+
+    if targets.contains(&IntegrationTargetId::Antigravity) {
+        let antigravity_groups =
+            collect_antigravity_integration_groups(repository_root, &selected_optional_workflows);
+        results.extend(repair_antigravity_hooks_if_unhealthy(
+            repository_root,
+            &antigravity_groups,
+        ));
+    }
+
+    results
+}
+
+fn repair_antigravity_hooks_if_unhealthy(
+    repository_root: &Path,
+    groups: &[IntegrationGroupHealth],
+) -> Vec<DoctorFixResultRecord> {
+    let mut results = Vec::new();
+    let helper_needs_repair = groups
+        .iter()
+        .flat_map(|group| &group.children)
+        .any(|child| {
+            child.relative_path == antigravity_asset::HOOK_HELPER_FILE
+                && matches!(
+                    child.content_state,
+                    IntegrationContentState::Missing | IntegrationContentState::Mismatch
+                )
+        });
+
+    let mut helper_ready = !helper_needs_repair;
+    if helper_needs_repair {
+        match repair_merge_target_asset(
+            repository_root,
+            ConcreteSetupTarget::Antigravity,
+            antigravity_asset::HOOK_HELPER_FILE,
+        ) {
+            Ok(()) => {
+                helper_ready = true;
+                results.push(DoctorFixResultRecord {
+                    category: ProblemCategory::RepoAssets,
+                    outcome: FixResult::Fixed,
+                    detail: format!(
+                        "Restored canonical Antigravity SCE hook helper script at '{}'.",
+                        antigravity_asset::HOOK_HELPER_FILE
+                    ),
+                });
+            }
+            Err(error) => {
+                results.push(DoctorFixResultRecord {
+                    category: ProblemCategory::RepoAssets,
+                    outcome: FixResult::Failed,
+                    detail: format!(
+                        "Failed to restore Antigravity SCE hook helper script '{}': {error}",
+                        antigravity_asset::HOOK_HELPER_FILE
+                    ),
+                });
+            }
+        }
+    }
+
+    if !helper_ready {
+        return results;
+    }
+
+    let hooks_json_needs_repair = groups
+        .iter()
+        .flat_map(|group| &group.children)
+        .any(|child| {
+            child.relative_path == antigravity_asset::HOOKS_FILE
+                && matches!(
+                    child.content_state,
+                    IntegrationContentState::Missing | IntegrationContentState::Mismatch
+                )
+        });
+
+    if hooks_json_needs_repair {
+        let record = match repair_merge_target_asset(
+            repository_root,
+            ConcreteSetupTarget::Antigravity,
+            antigravity_asset::HOOKS_FILE,
+        ) {
+            Ok(()) => DoctorFixResultRecord {
+                category: ProblemCategory::RepoAssets,
+                outcome: FixResult::Fixed,
+                detail: format!(
+                    "Merged canonical SCE hook entry into '{}' while preserving other hooks.",
+                    antigravity_asset::HOOKS_FILE
+                ),
+            },
+            Err(error) => DoctorFixResultRecord {
+                category: ProblemCategory::RepoAssets,
+                outcome: FixResult::Failed,
+                detail: format!(
+                    "Failed to merge canonical SCE hook entry into '{}': {error}",
+                    antigravity_asset::HOOKS_FILE
+                ),
+            },
+        };
+        results.push(record);
     }
 
     results
@@ -1034,6 +1171,176 @@ fn inspect_codex_integration_health(
     push_codex_hook_policy_blocked_problems(integration_groups, problems);
     push_codex_hook_policy_unknown_problems(integration_groups, problems);
     push_codex_hook_trust_problems(integration_groups, problems);
+}
+
+fn inspect_antigravity_integration_health(
+    integration_groups: &[IntegrationGroupHealth],
+    problems: &mut Vec<DoctorProblem>,
+) {
+    push_antigravity_integration_missing_problems(integration_groups, problems);
+    push_antigravity_integration_mismatch_problems(integration_groups, problems);
+    push_antigravity_integration_read_fail_problems(integration_groups, problems);
+    push_antigravity_hook_malformed_problems(integration_groups, problems);
+}
+
+fn push_antigravity_integration_missing_problems(
+    integration_groups: &[IntegrationGroupHealth],
+    problems: &mut Vec<DoctorProblem>,
+) {
+    for group in integration_groups {
+        let missing_children = group
+            .children
+            .iter()
+            .filter(|child| child.content_state == IntegrationContentState::Missing)
+            .collect::<Vec<_>>();
+        if missing_children.is_empty() {
+            continue;
+        }
+
+        let missing_paths = missing_children
+            .iter()
+            .map(|child| format!("'{}'", child.relative_path))
+            .collect::<Vec<_>>()
+            .join(", ");
+        problems.push(DoctorProblem {
+            health: HealthProblem {
+                kind: ProblemKind::AntigravityIntegrationFilesMissing,
+                category: ProblemCategory::RepoAssets,
+                severity: ProblemSeverity::Error,
+                fixability: ProblemFixability::ManualOnly,
+                summary: format!(
+                    "{} required file(s) are missing: {}.",
+                    group.display_label(),
+                    missing_paths
+                ),
+                remediation: format!(
+                    "Run 'sce setup --antigravity --non-interactive' to restore the missing {} file(s), then rerun 'sce doctor'.",
+                    group.display_label().to_ascii_lowercase()
+                ),
+                next_action: "manual_steps",
+            },
+            scope: Some(group.key),
+            mutation_scope_target: None,
+        });
+    }
+}
+
+fn push_antigravity_integration_mismatch_problems(
+    integration_groups: &[IntegrationGroupHealth],
+    problems: &mut Vec<DoctorProblem>,
+) {
+    for group in integration_groups {
+        let mismatched_children = group
+            .children
+            .iter()
+            .filter(|child| {
+                matches!(
+                    &child.content_state,
+                    IntegrationContentState::Mismatch | IntegrationContentState::Stale
+                )
+            })
+            .collect::<Vec<_>>();
+        if mismatched_children.is_empty() {
+            continue;
+        }
+
+        let mismatched_paths = mismatched_children
+            .iter()
+            .map(|child| format!("'{}'", child.relative_path))
+            .collect::<Vec<_>>()
+            .join(", ");
+        problems.push(DoctorProblem {
+            health: HealthProblem {
+                kind: ProblemKind::AntigravityIntegrationContentMismatch,
+                category: ProblemCategory::RepoAssets,
+                severity: ProblemSeverity::Error,
+                fixability: ProblemFixability::ManualOnly,
+                summary: format!(
+                    "{} file(s) differ from the canonical embedded content: {}.",
+                    group.display_label(),
+                    mismatched_paths
+                ),
+                remediation: format!(
+                    "Run 'sce setup --antigravity --non-interactive' (or 'sce doctor --fix' for .agents/hooks.json) to restore the canonical {} content, then rerun 'sce doctor'.",
+                    group.display_label().to_ascii_lowercase()
+                ),
+                next_action: "manual_steps",
+            },
+            scope: Some(group.key),
+            mutation_scope_target: None,
+        });
+    }
+}
+
+fn push_antigravity_integration_read_fail_problems(
+    integration_groups: &[IntegrationGroupHealth],
+    problems: &mut Vec<DoctorProblem>,
+) {
+    for group in integration_groups {
+        for child in &group.children {
+            let IntegrationContentState::ReadFailed(error) = &child.content_state else {
+                continue;
+            };
+            problems.push(DoctorProblem {
+                health: HealthProblem {
+                    kind: ProblemKind::AntigravityAssetReadFailed,
+                    category: ProblemCategory::FilesystemPermissions,
+                    severity: ProblemSeverity::Error,
+                    fixability: ProblemFixability::ManualOnly,
+                    summary: format!(
+                        "Unable to read Antigravity asset '{}' at '{}': {error}",
+                        child.relative_path,
+                        child.path.display()
+                    ),
+                    remediation: format!(
+                        "Verify that '{}' is readable before rerunning 'sce doctor'.",
+                        child.path.display()
+                    ),
+                    next_action: "manual_steps",
+                },
+                scope: Some(group.key),
+                mutation_scope_target: None,
+            });
+        }
+    }
+}
+
+fn push_antigravity_hook_malformed_problems(
+    integration_groups: &[IntegrationGroupHealth],
+    problems: &mut Vec<DoctorProblem>,
+) {
+    for group in integration_groups {
+        let Some(error) = group
+            .children
+            .iter()
+            .find_map(|child| match &child.content_state {
+                IntegrationContentState::Malformed(error) => Some(error.clone()),
+                _ => None,
+            })
+        else {
+            continue;
+        };
+
+        problems.push(DoctorProblem {
+            health: HealthProblem {
+                kind: ProblemKind::AntigravityHookRegistrationMalformed,
+                category: ProblemCategory::RepoAssets,
+                severity: ProblemSeverity::Error,
+                fixability: ProblemFixability::ManualOnly,
+                summary: format!(
+                    "Antigravity hooks configuration at '{}' is malformed: {error}",
+                    antigravity_asset::HOOKS_FILE
+                ),
+                remediation: format!(
+                    "Fix the JSON structure of '{}' and rerun 'sce setup --antigravity --non-interactive' and 'sce doctor'.",
+                    antigravity_asset::HOOKS_FILE
+                ),
+                next_action: "manual_steps",
+            },
+            scope: Some(group.key),
+            mutation_scope_target: None,
+        });
+    }
 }
 
 fn push_codex_hook_malformed_problems(
@@ -2114,6 +2421,85 @@ fn collect_codex_integration_groups(
         ),
         IntegrationGroupHealth::new(
             IntegrationGroupKey::new(IntegrationTarget::Codex, IntegrationArea::Hooks),
+            hook_children,
+        ),
+    ]
+}
+
+fn collect_antigravity_integration_groups(
+    repository_root: &Path,
+    selected_optional_workflows: &[String],
+) -> Vec<IntegrationGroupHealth> {
+    let antigravity_root = InstallTargetPaths::new(repository_root).antigravity_target_dir();
+    let embedded_assets = iter_embedded_assets_for_setup_target_with_selection(
+        ConcreteSetupTarget::Antigravity,
+        selected_optional_workflows,
+    )
+    .collect::<Vec<_>>();
+    let mut skill_children = Vec::new();
+    let mut hook_children = Vec::new();
+
+    for asset in embedded_assets {
+        if asset.relative_path == antigravity_asset::HOOKS_FILE {
+            let hooks_path = antigravity_root.join(asset.relative_path);
+            let content_state = match fs::read(&hooks_path) {
+                Ok(existing_bytes) => {
+                    match antigravity_hook_config::inspect_hooks_json(&existing_bytes, asset.bytes)
+                    {
+                        antigravity_hook_config::AntigravityHooksHealth::Healthy => {
+                            IntegrationContentState::Match
+                        }
+                        antigravity_hook_config::AntigravityHooksHealth::MissingSceEntry
+                        | antigravity_hook_config::AntigravityHooksHealth::DriftedSceEntry => {
+                            IntegrationContentState::Mismatch
+                        }
+                        antigravity_hook_config::AntigravityHooksHealth::InvalidJson(error) => {
+                            IntegrationContentState::Malformed(error)
+                        }
+                        antigravity_hook_config::AntigravityHooksHealth::InvalidRoot => {
+                            IntegrationContentState::Malformed(String::from(
+                                "top-level JSON value must be an object",
+                            ))
+                        }
+                    }
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    IntegrationContentState::Missing
+                }
+                Err(error) => IntegrationContentState::ReadFailed(error.to_string()),
+            };
+            hook_children.push(IntegrationChildHealth {
+                relative_path: asset.relative_path.to_string(),
+                path: hooks_path,
+                content_state,
+            });
+            continue;
+        }
+
+        let child = build_integration_child_from_asset(&antigravity_root, asset, None);
+        if child
+            .relative_path
+            .starts_with(&format!("{}/", antigravity_asset::SKILLS_DIR))
+        {
+            skill_children.push(child);
+        } else if child
+            .relative_path
+            .starts_with(&format!("{}/", antigravity_asset::HOOKS_DIR))
+        {
+            hook_children.push(child);
+        }
+    }
+
+    sort_integration_children(&mut skill_children);
+    sort_integration_children(&mut hook_children);
+
+    vec![
+        IntegrationGroupHealth::new(
+            IntegrationGroupKey::new(IntegrationTarget::Antigravity, IntegrationArea::Skills),
+            skill_children,
+        ),
+        IntegrationGroupHealth::new(
+            IntegrationGroupKey::new(IntegrationTarget::Antigravity, IntegrationArea::Hooks),
             hook_children,
         ),
     ]

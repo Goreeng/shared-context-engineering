@@ -2,6 +2,7 @@ import "renderers/opencode-content.pkl" as opencode
 import "renderers/claude-content.pkl" as claude
 import "renderers/pi-content.pkl" as pi
 import "renderers/codex-content.pkl" as codex
+import "renderers/antigravity-content.pkl" as antigravity
 import "renderers/common.pkl" as common
 import "base/sce-config-schema.pkl" as sce_config_schema
 import "base/optional-workflow-manifest.pkl" as optional_workflow_manifest
@@ -74,6 +75,17 @@ output {
     }
     ["config/.codex/hooks/run-sce-or-show-install-guidance.sh"] {
       text = codex.sceHookScript.rendered
+    }
+    for (documentPath, document in antigravity.skillDocuments) {
+      ["config/antigravity/.agents/skills/\(documentPath)"] {
+        text = "\(document.text)\n"
+      }
+    }
+    ["config/antigravity/.agents/hooks.json"] {
+      text = antigravity.hooksJson.rendered
+    }
+    ["config/antigravity/.agents/hooks/run-sce-or-show-install-guidance.sh"] {
+      text = antigravity.sceHookScript.rendered
     }
     ["config/.opencode/lib/bash-policy-presets.json"] {
       text = bashPolicyPresetCatalogSource

@@ -17,10 +17,12 @@ pub(crate) const DIFF_TRACE_OPENCODE_SESSION_ID_PREFIX: &str = "oc_";
 pub(crate) const DIFF_TRACE_CLAUDE_SESSION_ID_PREFIX: &str = "cc_";
 pub(crate) const DIFF_TRACE_PI_SESSION_ID_PREFIX: &str = "pi_";
 pub(crate) const DIFF_TRACE_CODEX_SESSION_ID_PREFIX: &str = "cx_";
+pub(crate) const DIFF_TRACE_ANTIGRAVITY_SESSION_ID_PREFIX: &str = "ag_";
 pub(crate) const OPENCODE_TOOL_NAME: &str = "opencode";
 pub(crate) const CLAUDE_TOOL_NAME: &str = "claude";
 pub(crate) const PI_TOOL_NAME: &str = "pi";
 pub(crate) const CODEX_TOOL_NAME: &str = "codex";
+pub(crate) const ANTIGRAVITY_TOOL_NAME: &str = "antigravity";
 pub(crate) const NORMALIZED_CONVERSATION_TRACE_TOOL_NAMES: &[&str] =
     &[OPENCODE_TOOL_NAME, PI_TOOL_NAME];
 pub(crate) type PayloadValidationError = fn(&str) -> String;
@@ -42,6 +44,7 @@ pub(crate) fn prefixed_session_id(tool_name: &str, raw_session_id: &str) -> Stri
         CLAUDE_TOOL_NAME => DIFF_TRACE_CLAUDE_SESSION_ID_PREFIX,
         PI_TOOL_NAME => DIFF_TRACE_PI_SESSION_ID_PREFIX,
         CODEX_TOOL_NAME => DIFF_TRACE_CODEX_SESSION_ID_PREFIX,
+        ANTIGRAVITY_TOOL_NAME => DIFF_TRACE_ANTIGRAVITY_SESSION_ID_PREFIX,
         _ => return raw_session_id.to_string(),
     };
 

@@ -341,6 +341,13 @@ pub(crate) mod codex_asset {
     pub const SKILLS_DIR: &str = ".agents/skills";
 }
 
+pub(crate) mod antigravity_asset {
+    pub const SKILLS_DIR: &str = ".agents/skills";
+    pub const HOOKS_DIR: &str = ".agents/hooks";
+    pub const HOOKS_FILE: &str = ".agents/hooks.json";
+    pub const HOOK_HELPER_FILE: &str = ".agents/hooks/run-sce-or-show-install-guidance.sh";
+}
+
 pub(crate) mod context_dir {
     pub const CONTEXT_ROOT: &str = "context";
     pub const PLANS: &str = "plans";
@@ -399,6 +406,10 @@ impl RepoPaths {
 
     pub(crate) fn codex_dir(&self) -> PathBuf {
         self.root.join(repo_dir::CODEX)
+    }
+
+    pub(crate) fn antigravity_hooks_file(&self) -> PathBuf {
+        self.root.join(antigravity_asset::HOOKS_FILE)
     }
 
     pub(crate) fn context_dir(&self) -> PathBuf {
@@ -471,6 +482,10 @@ impl InstallTargetPaths {
     }
 
     pub(crate) fn codex_target_dir(&self) -> PathBuf {
+        self.repo_root.clone()
+    }
+
+    pub(crate) fn antigravity_target_dir(&self) -> PathBuf {
         self.repo_root.clone()
     }
 

@@ -95,6 +95,7 @@ pub enum SetupTarget {
     Claude,
     Pi,
     Codex,
+    Antigravity,
     All,
 }
 
@@ -104,6 +105,7 @@ pub enum ConcreteSetupTarget {
     Claude,
     Pi,
     Codex,
+    Antigravity,
 }
 
 impl From<ConcreteSetupTarget> for SetupTarget {
@@ -113,6 +115,7 @@ impl From<ConcreteSetupTarget> for SetupTarget {
             ConcreteSetupTarget::Claude => Self::Claude,
             ConcreteSetupTarget::Pi => Self::Pi,
             ConcreteSetupTarget::Codex => Self::Codex,
+            ConcreteSetupTarget::Antigravity => Self::Antigravity,
         }
     }
 }
@@ -146,6 +149,7 @@ fn embedded_assets_for_concrete_target(target: ConcreteSetupTarget) -> &'static 
         ConcreteSetupTarget::Claude => CLAUDE_EMBEDDED_ASSETS,
         ConcreteSetupTarget::Pi => PI_EMBEDDED_ASSETS,
         ConcreteSetupTarget::Codex => CODEX_EMBEDDED_ASSETS,
+        ConcreteSetupTarget::Antigravity => ANTIGRAVITY_EMBEDDED_ASSETS,
     }
 }
 
@@ -172,6 +176,10 @@ fn workflow_asset_layout(target: ConcreteSetupTarget) -> WorkflowAssetLayout {
         ConcreteSetupTarget::Codex => WorkflowAssetLayout {
             command_dir: None,
             skills_dir: default_paths::codex_asset::SKILLS_DIR,
+        },
+        ConcreteSetupTarget::Antigravity => WorkflowAssetLayout {
+            command_dir: None,
+            skills_dir: default_paths::antigravity_asset::SKILLS_DIR,
         },
     }
 }
@@ -317,7 +325,7 @@ pub fn resolve_setup_request(options: SetupCliOptions) -> Result<SetupRequest> {
     let config_mode = match options.target {
         Some(target) => Some(SetupMode::NonInteractive(target)),
         None if options.non_interactive && !options.hooks => bail!(
-            "Option '--non-interactive' requires a target flag. Try: 'sce setup --opencode --non-interactive', 'sce setup --claude --non-interactive', 'sce setup --pi --non-interactive', 'sce setup --codex --non-interactive', or 'sce setup --all --non-interactive'."
+            "Option '--non-interactive' requires a target flag. Try: 'sce setup --opencode --non-interactive', 'sce setup --claude --non-interactive', 'sce setup --pi --non-interactive', 'sce setup --codex --non-interactive', 'sce setup --antigravity --non-interactive', or 'sce setup --all --non-interactive'."
         ),
         None if options.hooks => None,
         None => Some(SetupMode::Interactive),
@@ -361,6 +369,7 @@ fn setup_target_flag(target: SetupTarget) -> &'static str {
         SetupTarget::Claude => "--claude",
         SetupTarget::Pi => "--pi",
         SetupTarget::Codex => "--codex",
+        SetupTarget::Antigravity => "--antigravity",
         SetupTarget::All => "--all",
     }
 }
@@ -458,6 +467,7 @@ pub fn persisted_integration_targets(repository_root: &Path) -> Vec<ConcreteSetu
             IntegrationTargetId::Claude => ConcreteSetupTarget::Claude,
             IntegrationTargetId::Pi => ConcreteSetupTarget::Pi,
             IntegrationTargetId::Codex => ConcreteSetupTarget::Codex,
+            IntegrationTargetId::Antigravity => ConcreteSetupTarget::Antigravity,
         };
         if !targets.contains(&concrete) {
             targets.push(concrete);
@@ -785,6 +795,7 @@ fn setup_target_label(target: SetupTarget) -> &'static str {
         SetupTarget::Claude => "Claude",
         SetupTarget::Pi => "Pi",
         SetupTarget::Codex => "Codex",
+        SetupTarget::Antigravity => "Antigravity",
         SetupTarget::All => "All",
     }
 }
@@ -884,11 +895,13 @@ pub(crate) fn concrete_targets_for(target: SetupTarget) -> &'static [ConcreteSet
         SetupTarget::Claude => &[ConcreteSetupTarget::Claude],
         SetupTarget::Pi => &[ConcreteSetupTarget::Pi],
         SetupTarget::Codex => &[ConcreteSetupTarget::Codex],
+        SetupTarget::Antigravity => &[ConcreteSetupTarget::Antigravity],
         SetupTarget::All => &[
             ConcreteSetupTarget::OpenCode,
             ConcreteSetupTarget::Claude,
             ConcreteSetupTarget::Pi,
             ConcreteSetupTarget::Codex,
+            ConcreteSetupTarget::Antigravity,
         ],
     }
 }
@@ -899,6 +912,7 @@ fn integration_target_id_str(target: ConcreteSetupTarget) -> &'static str {
         ConcreteSetupTarget::Claude => "claude",
         ConcreteSetupTarget::Pi => "pi",
         ConcreteSetupTarget::Codex => "codex",
+        ConcreteSetupTarget::Antigravity => "antigravity",
     }
 }
 

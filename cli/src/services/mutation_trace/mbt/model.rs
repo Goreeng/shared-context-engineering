@@ -146,6 +146,7 @@ impl From<WireAttemptId> for AttemptId {
 pub(super) enum WireActorKind {
     ClaudeCode,
     Codex,
+    Antigravity,
     OpenCode,
     Pi,
 }
@@ -155,6 +156,7 @@ impl From<WireActorKind> for ActorKind {
         match value {
             WireActorKind::ClaudeCode => ActorKind::ClaudeCode,
             WireActorKind::Codex => ActorKind::Codex,
+            WireActorKind::Antigravity => ActorKind::Antigravity,
             WireActorKind::OpenCode => ActorKind::OpenCode,
             WireActorKind::Pi => ActorKind::Pi,
         }

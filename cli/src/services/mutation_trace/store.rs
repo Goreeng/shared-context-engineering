@@ -26,6 +26,7 @@ pub fn encode_actor_kind(actor_kind: ActorKind) -> &'static str {
     match actor_kind {
         ActorKind::ClaudeCode => "claude_code",
         ActorKind::Codex => "codex",
+        ActorKind::Antigravity => "antigravity",
         ActorKind::OpenCode => "opencode",
         ActorKind::Pi => "pi",
     }
@@ -35,6 +36,7 @@ pub fn decode_actor_kind(value: &str) -> Result<ActorKind> {
     match value {
         "claude_code" => Ok(ActorKind::ClaudeCode),
         "codex" => Ok(ActorKind::Codex),
+        "antigravity" => Ok(ActorKind::Antigravity),
         "opencode" => Ok(ActorKind::OpenCode),
         "pi" => Ok(ActorKind::Pi),
         other => bail!("unrecognized actor_kind: {other:?}"),

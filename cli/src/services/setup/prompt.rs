@@ -8,11 +8,12 @@ use crate::services::style::{prompt_label, prompt_value_with_color_policy};
 
 use super::{ConcreteSetupTarget, OptionalWorkflow, SetupPromptTarget};
 
-const SETUP_PROMPT_TARGETS: [ConcreteSetupTarget; 4] = [
+const SETUP_PROMPT_TARGETS: [ConcreteSetupTarget; 5] = [
     ConcreteSetupTarget::OpenCode,
     ConcreteSetupTarget::Claude,
     ConcreteSetupTarget::Pi,
     ConcreteSetupTarget::Codex,
+    ConcreteSetupTarget::Antigravity,
 ];
 
 const SETUP_TARGET_REQUIRED_MESSAGE: &str = "Select at least one setup target.";
@@ -254,6 +255,7 @@ pub(super) fn setup_prompt_target_label_with_color_policy(
         ConcreteSetupTarget::Claude => "Claude",
         ConcreteSetupTarget::Pi => "Pi",
         ConcreteSetupTarget::Codex => "Codex",
+        ConcreteSetupTarget::Antigravity => "Antigravity",
     };
 
     prompt_value_with_color_policy(label, color_enabled)

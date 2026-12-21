@@ -317,6 +317,7 @@ pub(crate) enum IntegrationTargetId {
     Claude,
     Pi,
     Codex,
+    Antigravity,
 }
 
 impl IntegrationTargetId {
@@ -326,8 +327,9 @@ impl IntegrationTargetId {
             "claude" => Ok(Self::Claude),
             "pi" => Ok(Self::Pi),
             "codex" => Ok(Self::Codex),
+            "antigravity" => Ok(Self::Antigravity),
             _ => anyhow::bail!(
-                "Invalid integration target '{raw}' from {source}. Valid values: opencode, claude, pi, codex."
+                "Invalid integration target '{raw}' from {source}. Valid values: opencode, claude, pi, codex, antigravity."
             ),
         }
     }
@@ -384,6 +386,10 @@ mod integration_target_id_tests {
             IntegrationTargetId::parse("codex", "test").unwrap(),
             IntegrationTargetId::Codex
         );
+        assert_eq!(
+            IntegrationTargetId::parse("antigravity", "test").unwrap(),
+            IntegrationTargetId::Antigravity
+        );
     }
 
     #[test]
@@ -393,7 +399,7 @@ mod integration_target_id_tests {
             .to_string();
         assert_eq!(
             error,
-            "Invalid integration target 'cursor' from test source. Valid values: opencode, claude, pi, codex."
+            "Invalid integration target 'cursor' from test source. Valid values: opencode, claude, pi, codex, antigravity."
         );
     }
 }

@@ -477,7 +477,8 @@
               "opencode",
               "claude",
               "pi",
-              "codex"
+              "codex",
+              "antigravity"
             ]
           },
           "uniqueItems": true
